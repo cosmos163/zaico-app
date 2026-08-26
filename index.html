@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在庫管理</title>
+<style>
+  :root {
+    --bg: #14141f;
+    --panel: #1e1e2e;
+    --panel2: #22243a;
+    --accent: #7c5cff;
+    --in: #2dd4bf;
+    --out: #ff9f5b;
+    --danger: #ff6b6b;
+    --text: #eaeaf5;
+    --muted: #9a9ab0;
+    --border: #2c2c40;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 60px;
+  }
+  .app { width: 100%; max-width: 920px; }
+  h1 {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  a.back {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    display: inline-block;
+    margin-bottom: 14px;
+  }
+  a.back:hover { color: var(--accent); }
+
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .topbar h1 { margin-bottom: 0; }
+  .user-area { display: flex; align-items: center; gap: 10px; }
+  .muted { color: var(--muted); font-size: 0.82rem; }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 10px 18px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 1rem; color: var(--muted); font-weight: 500; margin-bottom: 14px; }
+
+  .row-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  input, select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .search-input { min-width: 220px; flex: 1; }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    padding: 9px 16px;
+    font-weight: 600;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-small { padding: 5px 10px; font-size: 0.78rem; border-radius: 6px; }
+  button:active { transform: scale(0.97); }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .form-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .form-actions { display: flex; gap: 8px; }
+  .error-text { color: var(--danger); font-size: 0.82rem; margin-bottom: 10px; min-height: 1.1em; }
+  .info-text { color: var(--in); font-size: 0.82rem; margin-bottom: 10px; min-height: 1.1em; }
+
+  .image-upload-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .image-preview {
+    width: 72px; height: 72px; object-fit: cover; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); display: none;
+  }
+  label.file-btn { display: inline-flex; align-items: center; cursor: pointer; }
+  .thumb {
+    width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); vertical-align: middle;
+  }
+  .thumb-placeholder {
+    width: 36px; height: 36px; border-radius: 6px; border: 1px dashed var(--border);
+    display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--muted); background: var(--bg);
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+  tr.low-stock td.stock-cell { color: var(--danger); font-weight: 700; }
+  .badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(255,107,107,0.15);
+    color: var(--danger);
+    margin-left: 6px;
+  }
+  .actions-cell { display: flex; gap: 6px; white-space: nowrap; }
+  .empty-hint { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 20px 0; }
+
+  .stock-io-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-bottom: 12px;
+  }
+  .stock-io-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .type-toggle { display: flex; gap: 6px; }
+  .type-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 9px 16px;
+    border-radius: 8px;
+  }
+  .type-btn.active[data-type="in"] { background: var(--in); border-color: var(--in); color: #0b1d1a; }
+  .type-btn.active[data-type="out"] { background: var(--out); border-color: var(--out); color: #2a1503; }
+
+  .tx-type { font-weight: 700; }
+  .tx-type.in { color: var(--in); }
+  .tx-type.out { color: var(--out); }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .summary-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .summary-card .label { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+  .summary-card .value { font-size: 1.5rem; font-weight: 700; }
+  .summary-card.alert .value { color: var(--danger); }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.82rem; }
+  .bar-label { width: 130px; flex-shrink: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; background: var(--bg); border-radius: 6px; overflow: hidden; height: 16px; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 6px; }
+  .bar-value { width: 60px; text-align: right; flex-shrink: 0; }
+
+  .auth-card { max-width: 380px; margin: 60px auto; }
+  .auth-card h1 { justify-content: center; }
+  .auth-toggle { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+  .auth-toggle a { color: var(--accent); text-decoration: none; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 未設定の警告 -->
+  <div class="card" id="configWarning" style="display:none;">
+    <h2 style="color:var(--danger);">Supabaseの設定が必要です</h2>
+    <p class="muted">この在庫管理アプリを複数端末で共有するには、index.html内の <code>SUPABASE_URL</code> と <code>SUPABASE_ANON_KEY</code> を、あなたのSupabaseプロジェクトの値に置き換えてください。</p>
+  </div>
+
+  <!-- ログイン画面 -->
+  <div class="card auth-card" id="authScreen" style="display:none;">
+    <h1>📦 在庫管理</h1>
+    <div class="form-grid" style="grid-template-columns: 1fr;">
+      <label>メールアドレス
+        <input type="email" id="authEmail" placeholder="you@example.com">
+      </label>
+      <label>パスワード
+        <input type="password" id="authPassword" placeholder="6文字以上">
+      </label>
+    </div>
+    <div class="error-text" id="authError"></div>
+    <div class="info-text" id="authInfo"></div>
+    <div class="form-actions">
+      <button class="btn-primary" id="loginBtn">ログイン</button>
+      <button class="btn-secondary" id="signupBtn">新規登録</button>
+    </div>
+  </div>
+
+  <!-- メインアプリ -->
+  <div id="mainApp" style="display:none;">
+    <div class="topbar">
+      <h1>📦 在庫管理</h1>
+      <div class="user-area">
+        <span class="muted" id="userEmailLabel"></span>
+        <button class="btn-secondary btn-small" id="logoutBtn">ログアウト</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="products">商品一覧</button>
+      <button class="tab-btn" data-tab="io">入出庫</button>
+      <button class="tab-btn" data-tab="report">レポート</button>
+    </div>
+
+    <!-- 商品一覧 -->
+    <div class="tab-panel active" id="tab-products">
+      <div class="card">
+        <h2 id="productFormTitle">商品を追加</h2>
+        <div class="form-grid">
+          <label>商品名
+            <input type="text" id="pName" maxlength="60" placeholder="例: A4コピー用紙">
+          </label>
+          <label>カテゴリ
+            <input type="text" id="pCategory" list="categoryList" maxlength="30" placeholder="例: 消耗品">
+            <datalist id="categoryList"></datalist>
+          </label>
+          <label>単価（円）
+            <input type="number" id="pPrice" min="0" step="1" placeholder="0">
+          </label>
+          <label id="pStockLabel">初期在庫数
+            <input type="number" id="pStock" min="0" step="1" placeholder="0">
+          </label>
+          <label>発注点（アラート閾値）
+            <input type="number" id="pReorder" min="0" step="1" placeholder="0">
+          </label>
+        </div>
+        <div class="image-upload-row">
+          <img id="pImagePreview" class="image-preview" alt="商品画像プレビュー">
+          <label class="btn-secondary btn-small file-btn">
+            画像を選択
+            <input type="file" id="pImageInput" accept="image/*" style="display:none;">
+          </label>
+          <button type="button" class="btn-secondary btn-small" id="pImageClear" style="display:none;">画像を削除</button>
+        </div>
+        <div class="error-text" id="productError"></div>
+        <div class="form-actions">
+          <button class="btn-primary" id="productSubmitBtn">追加</button>
+          <button class="btn-secondary" id="productCancelBtn" style="display:none;">キャンセル</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-actions">
+          <h2 style="margin:0;">商品一覧</h2>
+          <input type="text" class="search-input" id="searchInput" placeholder="商品名・カテゴリで検索">
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>画像</th><th>商品名</th><th>カテゴリ</th><th>単価</th><th>在庫数</th><th>評価額</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="productTableBody"></tbody>
+        </table>
+        <div class="empty-hint" id="productEmptyHint">商品が登録されていません。上のフォームから追加してください。</div>
+      </div>
+    </div>
+
+    <!-- 入出庫 -->
+    <div class="tab-panel" id="tab-io">
+      <div class="card">
+        <h2>入出庫を記録</h2>
+        <div class="stock-io-row">
+          <label>商品
+            <select id="ioProduct"></select>
+          </label>
+          <label>区分
+            <div class="type-toggle">
+              <button type="button" class="type-btn active" data-type="in">入庫</button>
+              <button type="button" class="type-btn" data-type="out">出庫</button>
+            </div>
+          </label>
+          <label>数量
+            <input type="number" id="ioQty" min="1" step="1" placeholder="1">
+          </label>
+          <label>メモ
+            <input type="text" id="ioNote" maxlength="60" placeholder="任意">
+          </label>
+          <button class="btn-primary" id="ioSubmitBtn">登録</button>
+        </div>
+        <div class="error-text" id="ioError"></div>
+      </div>
+
+      <div class="card">
+        <h2>入出庫履歴</h2>
+        <table>
+          <thead>
+            <tr><th>日時</th><th>商品名</th><th>区分</th><th>数量</th><th>メモ</th></tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+        <div class="empty-hint" id="txEmptyHint">入出庫履歴はまだありません。</div>
+      </div>
+    </div>
+
+    <!-- レポート -->
+    <div class="tab-panel" id="tab-report">
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="label">商品点数</div>
+          <div class="value" id="repCount">0</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">総在庫数</div>
+          <div class="value" id="repTotalStock">0</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">在庫評価額合計</div>
+          <div class="value" id="repTotalValue">¥0</div>
+        </div>
+        <div class="summary-card alert">
+          <div class="label">在庫アラート件数</div>
+          <div class="value" id="repAlertCount">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>在庫アラート（発注点以下）</h2>
+        <table>
+          <thead><tr><th>商品名</th><th>在庫数</th><th>発注点</th></tr></thead>
+          <tbody id="alertTableBody"></tbody>
+        </table>
+        <div class="empty-hint" id="alertEmptyHint">アラート対象の商品はありません。</div>
+      </div>
+
+      <div class="card">
+        <h2>在庫数 上位10商品</h2>
+        <div id="chartArea"></div>
+        <div class="empty-hint" id="chartEmptyHint">表示できるデータがありません。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  // ↓↓↓ ここをあなたのSupabaseプロジェクトの値に置き換えてください ↓↓↓
+  const SUPABASE_URL = 'https://ykllqbfwmefgogfezfiv.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_J6m-BxG6u9iMj2Z8MBv2lQ_Ux4IXTF1';
+  // ↑↑↑ ここまで ↑↑↑
+
+  const configured = /^https?:\/\//.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
+  const configWarning = document.getElementById('configWarning');
+  if (!configured) {
+    configWarning.style.display = 'block';
+    return;
+  }
+
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function genId() { return Date.now() * 1000 + Math.floor(Math.random() * 1000); }
+  function yen(n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  let products = [];
+  let txs = [];
+
+  // --- Auth ---
+  const authScreen = document.getElementById('authScreen');
+  const mainApp = document.getElementById('mainApp');
+  const authEmail = document.getElementById('authEmail');
+  const authPassword = document.getElementById('authPassword');
+  const authError = document.getElementById('authError');
+  const authInfo = document.getElementById('authInfo');
+  const loginBtn = document.getElementById('loginBtn');
+  const signupBtn = document.getElementById('signupBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const userEmailLabel = document.getElementById('userEmailLabel');
+
+  let realtimeChannel = null;
+
+  async function handleSession(session) {
+    if (session && session.user) {
+      authScreen.style.display = 'none';
+      mainApp.style.display = 'block';
+      userEmailLabel.textContent = session.user.email;
+      await loadAll();
+      subscribeRealtime();
+    } else {
+      if (realtimeChannel) { supabase.removeChannel(realtimeChannel); realtimeChannel = null; }
+      mainApp.style.display = 'none';
+      authScreen.style.display = 'block';
+    }
+  }
+
+  supabase.auth.onAuthStateChange((_event, session) => handleSession(session));
+  supabase.auth.getSession().then(({ data }) => handleSession(data.session));
+
+  loginBtn.addEventListener('click', async () => {
+    authError.textContent = ''; authInfo.textContent = '';
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    if (!email || !password) { authError.textContent = 'メールアドレスとパスワードを入力してください。'; return; }
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) authError.textContent = 'ログインに失敗しました: ' + error.message;
+  });
+
+  signupBtn.addEventListener('click', async () => {
+    authError.textContent = ''; authInfo.textContent = '';
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    if (!email || !password) { authError.textContent = 'メールアドレスとパスワードを入力してください。'; return; }
+    if (password.length < 6) { authError.textContent = 'パスワードは6文字以上で入力してください。'; return; }
+    const { error } = await supabase.auth.signUp({ email, password });
+    if (error) authError.textContent = '登録に失敗しました: ' + error.message;
+    else authInfo.textContent = '登録しました。確認メールが必要な設定の場合はメールを確認してください。';
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+  });
+
+  // --- Data mapping (DB <-> app) ---
+  function mapProductFromDb(r) {
+    return { id: r.id, name: r.name, category: r.category || '', unitPrice: Number(r.unit_price), stock: r.stock, reorderPoint: r.reorder_point, image: r.image || null };
+  }
+  function mapTxFromDb(r) {
+    return { id: r.id, productId: r.product_id, type: r.type, qty: r.qty, note: r.note || '', timestamp: Number(r.ts) };
+  }
+
+  async function loadAll() {
+    const [{ data: pData, error: pErr }, { data: tData, error: tErr }] = await Promise.all([
+      supabase.from('products').select('*').order('id'),
+      supabase.from('transactions').select('*').order('ts', { ascending: false }).limit(200)
+    ]);
+    if (pErr) { productError.textContent = 'データ取得に失敗しました: ' + pErr.message; }
+    if (tErr) { ioError.textContent = '履歴取得に失敗しました: ' + tErr.message; }
+    products = (pData || []).map(mapProductFromDb);
+    txs = (tData || []).map(mapTxFromDb);
+    renderCategoryList();
+    renderProductTable();
+    renderIoProductSelect();
+    renderTxTable();
+    if (document.querySelector('.tab-btn[data-tab="report"]').classList.contains('active')) renderReport();
+  }
+
+  function subscribeRealtime() {
+    if (realtimeChannel) return;
+    realtimeChannel = supabase.channel('inventory-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => loadAll())
+      .subscribe();
+  }
+
+  // --- Tabs ---
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabButtons.forEach(b => b.classList.toggle('active', b === btn));
+      tabPanels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+      if (btn.dataset.tab === 'report') renderReport();
+      if (btn.dataset.tab === 'io') renderIoProductSelect();
+    });
+  });
+
+  // --- Product form ---
+  const pName = document.getElementById('pName');
+  const pCategory = document.getElementById('pCategory');
+  const pPrice = document.getElementById('pPrice');
+  const pStock = document.getElementById('pStock');
+  const pReorder = document.getElementById('pReorder');
+  const pStockLabel = document.getElementById('pStockLabel');
+  const productFormTitle = document.getElementById('productFormTitle');
+  const productError = document.getElementById('productError');
+  const productSubmitBtn = document.getElementById('productSubmitBtn');
+  const productCancelBtn = document.getElementById('productCancelBtn');
+  const categoryList = document.getElementById('categoryList');
+  const pImageInput = document.getElementById('pImageInput');
+  const pImagePreview = document.getElementById('pImagePreview');
+  const pImageClear = document.getElementById('pImageClear');
+
+  let editingId = null;
+  let currentImage = null;
+
+  function updateImagePreview() {
+    if (currentImage) {
+      pImagePreview.src = currentImage;
+      pImagePreview.style.display = 'block';
+      pImageClear.style.display = 'inline-block';
+    } else {
+      pImagePreview.src = '';
+      pImagePreview.style.display = 'none';
+      pImageClear.style.display = 'none';
+    }
+  }
+
+  function resizeImage(file, maxDim, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; } }
+          else { if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; } }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => reject(new Error('画像の読み込みに失敗しました。'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました。'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  pImageInput.addEventListener('change', () => {
+    const file = pImageInput.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      productError.textContent = '画像ファイルを選択してください。';
+      pImageInput.value = '';
+      return;
+    }
+    productError.textContent = '';
+    resizeImage(file, 400, 0.75)
+      .then(dataUrl => { currentImage = dataUrl; updateImagePreview(); })
+      .catch(err => { productError.textContent = err.message; })
+      .finally(() => { pImageInput.value = ''; });
+  });
+
+  pImageClear.addEventListener('click', () => {
+    currentImage = null;
+    updateImagePreview();
+  });
+
+  function resetProductForm() {
+    editingId = null;
+    pName.value = ''; pCategory.value = ''; pPrice.value = ''; pStock.value = ''; pReorder.value = '';
+    productFormTitle.textContent = '商品を追加';
+    productSubmitBtn.textContent = '追加';
+    productCancelBtn.style.display = 'none';
+    pStock.disabled = false;
+    pStockLabel.style.opacity = '1';
+    productError.textContent = '';
+    currentImage = null;
+    updateImagePreview();
+  }
+
+  function startEdit(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    editingId = id;
+    pName.value = p.name;
+    pCategory.value = p.category;
+    pPrice.value = p.unitPrice;
+    pStock.value = p.stock;
+    pStock.disabled = true;
+    pStockLabel.style.opacity = '0.5';
+    pReorder.value = p.reorderPoint;
+    productFormTitle.textContent = '商品を編集（在庫数は「入出庫」タブから変更してください）';
+    productSubmitBtn.textContent = '更新';
+    productCancelBtn.style.display = 'inline-block';
+    productError.textContent = '';
+    currentImage = p.image || null;
+    updateImagePreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  productCancelBtn.addEventListener('click', resetProductForm);
+
+  productSubmitBtn.addEventListener('click', async () => {
+    const name = pName.value.trim();
+    const category = pCategory.value.trim();
+    const price = parseFloat(pPrice.value);
+    const reorder = parseInt(pReorder.value, 10);
+
+    if (!name) { productError.textContent = '商品名を入力してください。'; return; }
+    if (isNaN(price) || price < 0) { productError.textContent = '単価は0以上の数値で入力してください。'; return; }
+    const reorderPoint = isNaN(reorder) || reorder < 0 ? 0 : reorder;
+
+    productSubmitBtn.disabled = true;
+    try {
+      if (editingId === null) {
+        const stock = parseInt(pStock.value, 10);
+        if (isNaN(stock) || stock < 0) { productError.textContent = '初期在庫数は0以上の数値で入力してください。'; return; }
+        const { error } = await supabase.from('products').insert({
+          id: genId(), name, category, unit_price: price, stock, reorder_point: reorderPoint, image: currentImage
+        });
+        if (error) { productError.textContent = '保存に失敗しました: ' + error.message; return; }
+      } else {
+        const { error } = await supabase.from('products').update({
+          name, category, unit_price: price, reorder_point: reorderPoint, image: currentImage
+        }).eq('id', editingId);
+        if (error) { productError.textContent = '更新に失敗しました: ' + error.message; return; }
+      }
+      resetProductForm();
+      await loadAll();
+    } finally {
+      productSubmitBtn.disabled = false;
+    }
+  });
+
+  async function deleteProduct(id) {
+    if (!confirm('この商品を削除しますか？関連する入出庫履歴は残ります。')) return;
+    const { error } = await supabase.from('products').delete().eq('id', id);
+    if (error) { alert('削除に失敗しました: ' + error.message); return; }
+    if (editingId === id) resetProductForm();
+    await loadAll();
+  }
+
+  function renderCategoryList() {
+    const cats = [...new Set(products.map(p => p.category).filter(Boolean))];
+    categoryList.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">`).join('');
+  }
+
+  // --- Product table ---
+  const productTableBody = document.getElementById('productTableBody');
+  const productEmptyHint = document.getElementById('productEmptyHint');
+  const searchInput = document.getElementById('searchInput');
+
+  function renderProductTable() {
+    const q = searchInput.value.trim().toLowerCase();
+    const filtered = products.filter(p =>
+      !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q)
+    );
+    productTableBody.innerHTML = '';
+    productEmptyHint.style.display = products.length === 0 ? 'block' : 'none';
+
+    filtered.forEach(p => {
+      const low = p.reorderPoint > 0 && p.stock <= p.reorderPoint;
+      const tr = document.createElement('tr');
+      if (low) tr.className = 'low-stock';
+      tr.innerHTML = `
+        <td>${p.image ? `<img class="thumb" src="${p.image}" alt="">` : `<div class="thumb-placeholder">📦</div>`}</td>
+        <td>${escapeHtml(p.name)}</td>
+        <td>${escapeHtml(p.category || '-')}</td>
+        <td>${yen(p.unitPrice)}</td>
+        <td class="stock-cell">${p.stock}${low ? '<span class="badge">要発注</span>' : ''}</td>
+        <td>${yen(p.unitPrice * p.stock)}</td>
+        <td class="actions-cell">
+          <button class="btn-secondary btn-small" data-act="edit" data-id="${p.id}">編集</button>
+          <button class="btn-danger btn-small" data-act="del" data-id="${p.id}">削除</button>
+        </td>
+      `;
+      productTableBody.appendChild(tr);
+    });
+
+    productTableBody.querySelectorAll('button[data-act="edit"]').forEach(b =>
+      b.addEventListener('click', () => startEdit(Number(b.dataset.id))));
+    productTableBody.querySelectorAll('button[data-act="del"]').forEach(b =>
+      b.addEventListener('click', () => deleteProduct(Number(b.dataset.id))));
+  }
+
+  searchInput.addEventListener('input', renderProductTable);
+
+  // --- IO tab ---
+  const ioProduct = document.getElementById('ioProduct');
+  const ioQty = document.getElementById('ioQty');
+  const ioNote = document.getElementById('ioNote');
+  const ioSubmitBtn = document.getElementById('ioSubmitBtn');
+  const ioError = document.getElementById('ioError');
+  const typeButtons = document.querySelectorAll('.type-btn');
+  let ioType = 'in';
+
+  typeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      ioType = btn.dataset.type;
+      typeButtons.forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  function renderIoProductSelect() {
+    const prevValue = ioProduct.value;
+    ioProduct.innerHTML = products
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+      .map(p => `<option value="${p.id}">${escapeHtml(p.name)}（在庫: ${p.stock}）</option>`)
+      .join('');
+    if (prevValue && products.some(p => String(p.id) === prevValue)) ioProduct.value = prevValue;
+  }
+
+  ioSubmitBtn.addEventListener('click', async () => {
+    ioError.textContent = '';
+    if (products.length === 0) { ioError.textContent = '先に商品一覧タブで商品を登録してください。'; return; }
+    const productId = Number(ioProduct.value);
+    const p = products.find(x => x.id === productId);
+    if (!p) { ioError.textContent = '商品を選択してください。'; return; }
+    const qty = parseInt(ioQty.value, 10);
+    if (isNaN(qty) || qty <= 0) { ioError.textContent = '数量は1以上の数値で入力してください。'; return; }
+    if (ioType === 'out' && qty > p.stock) { ioError.textContent = `出庫数が在庫数（${p.stock}）を超えています。`; return; }
+
+    ioSubmitBtn.disabled = true;
+    try {
+      const newStock = p.stock + (ioType === 'in' ? qty : -qty);
+      const { error: upErr } = await supabase.from('products').update({ stock: newStock }).eq('id', p.id);
+      if (upErr) { ioError.textContent = '在庫更新に失敗しました: ' + upErr.message; return; }
+      const { error: txErr } = await supabase.from('transactions').insert({
+        id: genId(), product_id: p.id, type: ioType, qty, note: ioNote.value.trim(), ts: Date.now()
+      });
+      if (txErr) { ioError.textContent = '履歴の保存に失敗しました: ' + txErr.message; return; }
+
+      ioQty.value = '';
+      ioNote.value = '';
+      await loadAll();
+    } finally {
+      ioSubmitBtn.disabled = false;
+    }
+  });
+
+  // --- Tx table ---
+  const txTableBody = document.getElementById('txTableBody');
+  const txEmptyHint = document.getElementById('txEmptyHint');
+
+  function formatDateTime(ts) {
+    return new Date(ts).toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function renderTxTable() {
+    txTableBody.innerHTML = '';
+    txEmptyHint.style.display = txs.length === 0 ? 'block' : 'none';
+    txs.slice(0, 100).forEach(t => {
+      const p = products.find(x => x.id === t.productId);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${formatDateTime(t.timestamp)}</td>
+        <td>${p ? escapeHtml(p.name) : '(削除済み商品)'}</td>
+        <td class="tx-type ${t.type}">${t.type === 'in' ? '入庫' : '出庫'}</td>
+        <td>${t.qty}</td>
+        <td>${escapeHtml(t.note || '-')}</td>
+      `;
+      txTableBody.appendChild(tr);
+    });
+  }
+
+  // --- Report ---
+  function renderReport() {
+    const repCount = document.getElementById('repCount');
+    const repTotalStock = document.getElementById('repTotalStock');
+    const repTotalValue = document.getElementById('repTotalValue');
+    const repAlertCount = document.getElementById('repAlertCount');
+    const alertTableBody = document.getElementById('alertTableBody');
+    const alertEmptyHint = document.getElementById('alertEmptyHint');
+    const chartArea = document.getElementById('chartArea');
+    const chartEmptyHint = document.getElementById('chartEmptyHint');
+
+    const totalStock = products.reduce((s, p) => s + p.stock, 0);
+    const totalValue = products.reduce((s, p) => s + p.stock * p.unitPrice, 0);
+    const lowStock = products.filter(p => p.reorderPoint > 0 && p.stock <= p.reorderPoint);
+
+    repCount.textContent = products.length;
+    repTotalStock.textContent = totalStock.toLocaleString('ja-JP');
+    repTotalValue.textContent = yen(totalValue);
+    repAlertCount.textContent = lowStock.length;
+
+    alertTableBody.innerHTML = '';
+    alertEmptyHint.style.display = lowStock.length === 0 ? 'block' : 'none';
+    lowStock.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${escapeHtml(p.name)}</td><td class="stock-cell">${p.stock}</td><td>${p.reorderPoint}</td>`;
+      alertTableBody.appendChild(tr);
+    });
+
+    const top = products.slice().sort((a, b) => b.stock - a.stock).slice(0, 10);
+    chartArea.innerHTML = '';
+    chartEmptyHint.style.display = top.length === 0 ? 'block' : 'none';
+    const max = Math.max(1, ...top.map(p => p.stock));
+    top.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = `
+        <div class="bar-label" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(p.stock / max * 100).toFixed(1)}%"></div></div>
+        <div class="bar-value">${p.stock}</div>
+      `;
+      chartArea.appendChild(row);
+    });
+  }
+
+  // --- init ---
+  resetProductForm();
+})();
+</script>
+</body>
+</html>
