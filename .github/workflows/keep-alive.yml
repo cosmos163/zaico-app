@@ -14,3 +14,17 @@ jobs:
           curl -sS -o /dev/null -w "status: %{http_code}\n" \
             "https://ykllqbfwmefgogfezfiv.supabase.co/rest/v1/products?select=id&limit=1" \
             -H "apikey: sb_publishable_J6m-BxG6u9iMj2Z8MBv2lQ_Ux4IXTF1"
+      - uses: actions/checkout@v4
+      - name: Update keepalive.txt monthly
+        run: |
+          if [ "$(date +%d)" = "01" ]; then
+            date +%F > keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add keepalive.txt
+            git commit -m "keepalive"
+            git push
+          fi
+
+permissions:
+  contents: write
